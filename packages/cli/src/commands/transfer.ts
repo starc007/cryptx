@@ -16,6 +16,8 @@ import {
   confirm,
 } from "@inquirer/prompts";
 import chalk from "chalk";
+import ora from "ora";
+import boxen from "boxen";
 
 const chainRegistry = new ChainRegistry();
 const featureRegistry = new FeatureRegistry();
@@ -120,13 +122,26 @@ export function registerTransferCommands(program: Command) {
             walletPassword
           );
 
-          // Show preview
-          console.log(chalk.cyan("\nTransfer Preview:"));
-          console.log(chalk.white(`  From: ${fromAddress}`));
-          console.log(chalk.white(`  To: ${to}`));
-          console.log(chalk.white(`  Amount: ${amount}`));
-          console.log(chalk.white(`  Token: ${options.token || "Native"}`));
-          console.log(chalk.white(`  Chain: ${chainId}`));
+          // Show preview in a box
+          const previewBox = boxen(
+            `${chalk.cyan.bold("Transfer Preview")}\n\n${chalk.white(
+              "From:"
+            )} ${chalk.gray(fromAddress)}\n${chalk.white("To:")} ${chalk.yellow(
+              to
+            )}\n${chalk.white("Amount:")} ${chalk.yellow.bold(
+              amount
+            )}\n${chalk.white("Token:")} ${chalk.white(
+              options.token || "Native"
+            )}\n${chalk.white("Chain:")} ${chalk.cyan(chainId)}`,
+            {
+              padding: 1,
+              margin: 1,
+              borderStyle: "round",
+              borderColor: "yellow",
+              titleAlignment: "center",
+            }
+          );
+          console.log(previewBox);
 
           // Confirm
           const proceed = await confirm({

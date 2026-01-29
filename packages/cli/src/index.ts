@@ -7,12 +7,22 @@ import { registerTxCommands } from "./commands/tx.js";
 import { registerOnboardCommands } from "./commands/onboard.js";
 import { registerSwapCommands } from "./commands/swap.js";
 import { registerTransferCommands } from "./commands/transfer.js";
+import { showWelcome } from "./output/welcome.js";
 
 const program = new Command();
 program
   .name("cryptx")
   .description("CryptX — plugin-driven crypto CLI")
-  .version("0.1.0");
+  .version("0.1.0")
+  .configureHelp({
+    helpWidth: 100,
+  });
+
+// Show welcome screen when no command is provided
+if (process.argv.length === 2) {
+  showWelcome();
+  process.exit(0);
+}
 
 program
   .command("version")

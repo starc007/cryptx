@@ -10,6 +10,8 @@ import {
 } from "@cryptx/core";
 import { confirm, select } from "@inquirer/prompts";
 import chalk from "chalk";
+import ora from "ora";
+import boxen from "boxen";
 
 // Initialize registries (same pattern as tx command)
 const chainRegistry = new ChainRegistry();
@@ -107,11 +109,9 @@ export function registerSwapCommands(program: Command) {
           }
 
           // Get quote
-          console.log(
-            chalk.blue(
-              `Getting quote for ${options.amount} ${from} -> ${to}...`
-            )
-          );
+          const spinner = ora(
+            `Getting quote for ${options.amount} ${from} -> ${to}...`
+          ).start();
           const result = await feature.execute({
             chain: adapter,
             chainId,
@@ -123,6 +123,7 @@ export function registerSwapCommands(program: Command) {
           });
 
           if (!result.success) {
+            spinner.fail("Failed to get quote");
             console.error(chalk.red(`Error: ${result.error}`));
             process.exit(1);
           }
@@ -135,16 +136,30 @@ export function registerSwapCommands(program: Command) {
             slippage: string;
           };
 
-          // Show quote
-          console.log(chalk.cyan("\nSwap Quote:"));
-          console.log(
-            chalk.white(`  From: ${swap.input.amount} ${swap.input.symbol}`)
+          spinner.succeed("Quote received");
+
+          // Show quote in a box
+          const quoteBox = boxen(
+            `${chalk.cyan.bold("Swap Quote")}\n\n${chalk.white(
+              "From:"
+            )} ${chalk.yellow.bold(
+              `${swap.input.amount} ${swap.input.symbol}`
+            )}\n${chalk.white("To:")} ${chalk.yellow.bold(
+              `${swap.output.amount} ${swap.output.symbol}`
+            )}\n${chalk.white("Route:")} ${chalk.gray(
+              swap.route.description
+            )}\n${chalk.white("Slippage:")} ${chalk.yellow(
+              `${swap.slippage}%`
+            )}`,
+            {
+              padding: 1,
+              margin: 1,
+              borderStyle: "round",
+              borderColor: "cyan",
+              titleAlignment: "center",
+            }
           );
-          console.log(
-            chalk.white(`  To: ${swap.output.amount} ${swap.output.symbol}`)
-          );
-          console.log(chalk.white(`  Route: ${swap.route.description}`));
-          console.log(chalk.white(`  Slippage: ${swap.slippage}%`));
+          console.log(quoteBox);
 
           // Confirm
           const proceed = await confirm({

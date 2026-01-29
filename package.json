@@ -12,6 +12,8 @@
   "scripts": {
     "build": "pnpm -r build",
     "clean": "pnpm -r clean",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "cli": "node packages/cli/dist/index.js",
+    "test:cli": "node packages/cli/dist/index.js"
   }
 }

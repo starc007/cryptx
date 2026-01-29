@@ -7,6 +7,8 @@ import {
   confirm,
 } from "@inquirer/prompts";
 import chalk from "chalk";
+import { createTable } from "../output/table.js";
+import ora from "ora";
 
 const walletService = new WalletService();
 
@@ -45,21 +47,31 @@ export function registerWalletCommands(program: Command) {
           process.exit(1);
         }
 
-        console.log(chalk.blue("Creating wallet..."));
+        const spinner = ora("Creating wallet...").start();
         const { walletId, mnemonic } = await walletService.createWallet(
           name,
           walletPassword
         );
+        spinner.succeed("Wallet created successfully!");
 
-        console.log(chalk.green("\n✓ Wallet created successfully!"));
+        console.log(chalk.green.bold("\n✓ Wallet created successfully!"));
         console.log(
-          chalk.yellow("\n⚠️  IMPORTANT: Save your mnemonic phrase securely!")
+          chalk.yellow.bold(
+            "\n⚠️  IMPORTANT: Save your mnemonic phrase securely!"
+          )
         );
         console.log(
           chalk.yellow("   You will need it to recover your wallet.\n")
         );
-        console.log(chalk.cyan("Mnemonic phrase:"));
-        console.log(chalk.white(mnemonic));
+
+        const mnemonicBox = chalk.bgBlack.cyan.bold(
+          mnemonic
+            .split(" ")
+            .map((word, i) => `${(i + 1).toString().padStart(2, "0")}. ${word}`)
+            .join("  ")
+        );
+        console.log(chalk.cyan.bold("Mnemonic phrase:"));
+        console.log(mnemonicBox);
         console.log(chalk.gray(`\nWallet ID: ${walletId}`));
       } catch (error) {
         console.error(
@@ -117,24 +129,26 @@ export function registerWalletCommands(program: Command) {
               "Invalid mnemonic phrase",
           });
 
-          console.log(chalk.blue("Importing wallet..."));
+          const spinner = ora("Importing wallet...").start();
           walletId = await walletService.importWalletFromMnemonic(
             name,
             mnemonic.trim(),
             walletPassword
           );
+          spinner.succeed("Wallet imported");
         } else {
           const privateKey = await passwordPrompt({
             message: "Enter private key:",
             mask: true,
           });
 
-          console.log(chalk.blue("Importing wallet..."));
+          const spinner = ora("Importing wallet...").start();
           walletId = await walletService.importWalletFromPrivateKey(
             name,
             privateKey.trim(),
             walletPassword
           );
+          spinner.succeed("Wallet imported");
         }
 
         console.log(chalk.green("\n✓ Wallet imported successfully!"));
@@ -177,15 +191,28 @@ export function registerWalletCommands(program: Command) {
           return;
         }
 
-        console.log(chalk.cyan("\nWallets:\n"));
+        const table = createTable(["Name", "ID", "Status", "Created"]);
+
         for (const wallet of wallets) {
           const isActive = wallet.id === activeWalletId;
-          const activeMarker = isActive ? chalk.green(" (active)") : "";
+          const status = isActive
+            ? chalk.green.bold("● Active")
+            : chalk.gray("○ Inactive");
           const date = new Date(wallet.createdAt).toLocaleDateString();
-          console.log(`  ${chalk.white(wallet.name)}${activeMarker}`);
-          console.log(`    ID: ${chalk.gray(wallet.id)}`);
-          console.log(`    Created: ${chalk.gray(date)}\n`);
+          const name = isActive
+            ? chalk.white.bold(wallet.name)
+            : chalk.white(wallet.name);
+
+          table.push([
+            name,
+            chalk.gray(wallet.id.slice(0, 8) + "..."),
+            status,
+            chalk.gray(date),
+          ]);
         }
+
+        console.log(chalk.cyan.bold("\n📁 Your Wallets\n"));
+        console.log(table.toString());
       } catch (error) {
         console.error(
           chalk.red(
@@ -203,9 +230,10 @@ export function registerWalletCommands(program: Command) {
     .argument("<wallet-id>", "Wallet ID to activate")
     .action(async (walletId: string) => {
       try {
+        const spinner = ora("Setting active wallet...").start();
         await walletService.setActiveWallet(walletId);
         const wallet = await walletService.getWallet(walletId);
-        console.log(chalk.green(`✓ Active wallet set to: ${wallet.name}`));
+        spinner.succeed(`Active wallet set to: ${wallet.name}`);
         console.log(chalk.gray(`Wallet ID: ${walletId}`));
       } catch (error) {
         console.error(

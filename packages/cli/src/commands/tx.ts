@@ -9,6 +9,8 @@ import {
   SUPPORTED_CHAINS,
 } from "@cryptx/core";
 import chalk from "chalk";
+import ora from "ora";
+import boxen from "boxen";
 
 // Initialize core with registries
 const chainRegistry = new ChainRegistry();

@@ -8,6 +8,8 @@ import {
 } from "@cryptx/core";
 import { input, confirm } from "@inquirer/prompts";
 import chalk from "chalk";
+import ora from "ora";
+import boxen from "boxen";
 
 export function registerOnboardCommands(program: Command) {
   program
@@ -16,12 +18,21 @@ export function registerOnboardCommands(program: Command) {
     .option("--skip-existing", "Skip chains that already have RPC configured")
     .action(async (options: { skipExisting?: boolean }) => {
       try {
-        console.log(chalk.cyan("\n🔧 CryptX RPC Configuration\n"));
-        console.log(
-          chalk.gray(
-            "You'll need RPC endpoints for each chain. You can use public RPCs or your own (Infura, Alchemy, etc.)\n"
-          )
+        const welcomeBox = boxen(
+          `${chalk.cyan.bold("🔧 CryptX RPC Configuration")}\n\n${chalk.white(
+            "You'll need RPC endpoints for each chain."
+          )}\n${chalk.gray(
+            "You can use public RPCs or your own (Infura, Alchemy, etc.)"
+          )}`,
+          {
+            padding: 1,
+            margin: 1,
+            borderStyle: "round",
+            borderColor: "cyan",
+            titleAlignment: "center",
+          }
         );
+        console.log(welcomeBox);
 
         let configured = 0;
         let skipped = 0;
@@ -103,15 +114,20 @@ export function registerOnboardCommands(program: Command) {
           }
         }
 
-        console.log(chalk.cyan(`\n\nConfiguration complete!`));
-        console.log(
-          chalk.gray(`Configured: ${configured}, Skipped: ${skipped}`)
+        const summaryBox = boxen(
+          `${chalk.green.bold("✓ Configuration Complete!")}\n\n${chalk.white(
+            `Configured: ${chalk.green.bold(configured)}`
+          )}\n${chalk.white(`Skipped: ${chalk.gray(skipped)}`)}\n\n${chalk.gray(
+            "You can update RPCs anytime by running:"
+          )}\n${chalk.yellow("  cryptx onboard")}`,
+          {
+            padding: 1,
+            margin: 1,
+            borderStyle: "round",
+            borderColor: "green",
+          }
         );
-        console.log(
-          chalk.yellow(
-            "\nYou can update RPCs anytime by running: cryptx onboard"
-          )
-        );
+        console.log(summaryBox);
       } catch (error) {
         console.error(
           chalk.red(
