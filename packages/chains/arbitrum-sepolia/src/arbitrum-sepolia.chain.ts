@@ -1,4 +1,5 @@
-import { createPublicClient, http, type PublicClient, defineChain } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
+import { arbitrumSepolia } from "viem/chains";
 import type {
   ChainAdapter,
   ChainCapability,
@@ -7,31 +8,6 @@ import type {
 import type { Transaction, Token, Wallet } from "@cryptx/core";
 import type { RpcConfig } from "@cryptx/core";
 import { mapTransaction, mapToken, mapWallet } from "./mappers.js";
-
-const arbitrumSepoliaChain = defineChain({
-  id: 421614,
-  name: "Arbitrum Sepolia",
-  network: "arbitrum-sepolia",
-  nativeCurrency: {
-    decimals: 18,
-    name: "Ether",
-    symbol: "ETH",
-  },
-  rpcUrls: {
-    default: {
-      http: ["https://sepolia-rollup.arbitrum.io/rpc"],
-    },
-    public: {
-      http: ["https://sepolia-rollup.arbitrum.io/rpc"],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: "Arbiscan Sepolia",
-      url: "https://sepolia.arbiscan.io",
-    },
-  },
-});
 
 export class ArbitrumSepoliaChainAdapter implements ChainAdapter {
   id = "arbitrum-sepolia";
@@ -46,7 +22,7 @@ export class ArbitrumSepoliaChainAdapter implements ChainAdapter {
       : rpcConfig.url;
 
     this.publicClient = createPublicClient({
-      chain: arbitrumSepoliaChain,
+      chain: arbitrumSepolia,
       transport: http(rpcUrl),
     });
   }

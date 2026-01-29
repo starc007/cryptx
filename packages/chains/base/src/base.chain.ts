@@ -1,4 +1,5 @@
-import { createPublicClient, http, type PublicClient, defineChain } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
+import { base } from "viem/chains";
 import type {
   ChainAdapter,
   ChainCapability,
@@ -7,32 +8,6 @@ import type {
 import type { Transaction, Token, Wallet } from "@cryptx/core";
 import type { RpcConfig } from "@cryptx/core";
 import { mapTransaction, mapToken, mapWallet } from "./mappers.js";
-
-// Base mainnet chain definition
-const baseChain = defineChain({
-  id: 8453,
-  name: "Base",
-  network: "base",
-  nativeCurrency: {
-    decimals: 18,
-    name: "Ether",
-    symbol: "ETH",
-  },
-  rpcUrls: {
-    default: {
-      http: ["https://mainnet.base.org"],
-    },
-    public: {
-      http: ["https://mainnet.base.org"],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: "BaseScan",
-      url: "https://basescan.org",
-    },
-  },
-});
 
 /**
  * Base chain adapter.
@@ -50,9 +25,9 @@ export class BaseChainAdapter implements ChainAdapter {
       : rpcConfig.url;
 
     this.publicClient = createPublicClient({
-      chain: baseChain,
+      chain: base,
       transport: http(rpcUrl),
-    });
+    }) as PublicClient;
   }
 
   detect(input: string): boolean {

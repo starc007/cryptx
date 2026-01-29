@@ -1,4 +1,5 @@
-import { createPublicClient, http, type PublicClient, defineChain } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
+import { bsc } from "viem/chains";
 import type {
   ChainAdapter,
   ChainCapability,
@@ -7,31 +8,6 @@ import type {
 import type { Transaction, Token, Wallet } from "@cryptx/core";
 import type { RpcConfig } from "@cryptx/core";
 import { mapTransaction, mapToken, mapWallet } from "./mappers.js";
-
-const bscChain = defineChain({
-  id: 56,
-  name: "BNB Smart Chain",
-  network: "bsc",
-  nativeCurrency: {
-    decimals: 18,
-    name: "BNB",
-    symbol: "BNB",
-  },
-  rpcUrls: {
-    default: {
-      http: ["https://bsc-dataseed.binance.org"],
-    },
-    public: {
-      http: ["https://bsc-dataseed.binance.org"],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: "BscScan",
-      url: "https://bscscan.com",
-    },
-  },
-});
 
 export class BscChainAdapter implements ChainAdapter {
   id = "bsc";
@@ -46,7 +22,7 @@ export class BscChainAdapter implements ChainAdapter {
       : rpcConfig.url;
 
     this.publicClient = createPublicClient({
-      chain: bscChain,
+      chain: bsc,
       transport: http(rpcUrl),
     });
   }

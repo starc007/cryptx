@@ -1,4 +1,5 @@
-import { createPublicClient, http, type PublicClient, defineChain } from "viem";
+import { createPublicClient, http, type PublicClient } from "viem";
+import { arbitrum } from "viem/chains";
 import type {
   ChainAdapter,
   ChainCapability,
@@ -7,31 +8,6 @@ import type {
 import type { Transaction, Token, Wallet } from "@cryptx/core";
 import type { RpcConfig } from "@cryptx/core";
 import { mapTransaction, mapToken, mapWallet } from "./mappers.js";
-
-const arbitrumChain = defineChain({
-  id: 42161,
-  name: "Arbitrum One",
-  network: "arbitrum",
-  nativeCurrency: {
-    decimals: 18,
-    name: "Ether",
-    symbol: "ETH",
-  },
-  rpcUrls: {
-    default: {
-      http: ["https://arb1.arbitrum.io/rpc"],
-    },
-    public: {
-      http: ["https://arb1.arbitrum.io/rpc"],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: "Arbiscan",
-      url: "https://arbiscan.io",
-    },
-  },
-});
 
 export class ArbitrumChainAdapter implements ChainAdapter {
   id = "arbitrum";
@@ -46,7 +22,7 @@ export class ArbitrumChainAdapter implements ChainAdapter {
       : rpcConfig.url;
 
     this.publicClient = createPublicClient({
-      chain: arbitrumChain,
+      chain: arbitrum,
       transport: http(rpcUrl),
     });
   }
