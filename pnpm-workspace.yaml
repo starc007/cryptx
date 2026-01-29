@@ -1,2 +1,4 @@
 packages:
   - "packages/*"
+  - "packages/chains/*"
+  - "packages/plugins/*"

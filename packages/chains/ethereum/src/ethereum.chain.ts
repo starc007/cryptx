@@ -1,12 +1,4 @@
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  type PublicClient,
-  type WalletClient,
-  type Chain as ViemChain,
-  mainnet,
-} from "viem";
+import { createPublicClient, http, type PublicClient, defineChain } from "viem";
 import type {
   ChainAdapter,
   ChainCapability,
@@ -31,8 +23,27 @@ export class EthereumChainAdapter implements ChainAdapter {
       ? `${rpcConfig.url}/${rpcConfig.apiKey}`
       : rpcConfig.url;
 
+    const ethereumChain = defineChain({
+      id: 1,
+      name: "Ethereum",
+      network: "homestead",
+      nativeCurrency: {
+        decimals: 18,
+        name: "Ether",
+        symbol: "ETH",
+      },
+      rpcUrls: {
+        default: {
+          http: [rpcUrl],
+        },
+        public: {
+          http: [rpcUrl],
+        },
+      },
+    });
+
     this.publicClient = createPublicClient({
-      chain: mainnet,
+      chain: ethereumChain,
       transport: http(rpcUrl),
     });
   }
