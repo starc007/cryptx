@@ -24,15 +24,13 @@ export function showWelcome(): void {
     )}\n${chalk.gray("Version 0.1.0")}\n\n${chalk.cyan(
       "Quick Start:"
     )}\n  ${chalk.white("•")} ${chalk.yellow(
-      "cryptx onboard"
+      "/onboard"
     )} - Configure RPC endpoints\n  ${chalk.white("•")} ${chalk.yellow(
-      "cryptx wallet create"
-    )} - Create a new wallet\n  ${chalk.white("•")} ${chalk.yellow(
-      "cryptx wallet list"
-    )} - List your wallets\n  ${chalk.white("•")} ${chalk.yellow(
-      "cryptx tx <hash>"
+      "/wallet"
+    )} - Manage wallets\n  ${chalk.white("•")} ${chalk.yellow(
+      "/tx <hash>"
     )} - Explain a transaction\n  ${chalk.white("•")} ${chalk.yellow(
-      "cryptx --help"
+      "/help"
     )} - Show all commands\n`,
     {
       padding: 1,
