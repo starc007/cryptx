@@ -47,10 +47,52 @@ export {
 
 export { encrypt, decrypt } from "./wallet/encryption.js";
 
+export { WalletService } from "./wallet/wallet.service.js";
+
+export {
+  getWalletSummary,
+  type WalletSummary,
+} from "./wallet/wallet-summary.js";
+
+// Registry
+export {
+  ChainRegistry,
+  type ChainAdapter,
+  type ChainCapability,
+  type TransferParams,
+} from "./registry/chain.registry.js";
+
+export {
+  FeatureRegistry,
+  CombinedRegistry,
+  type Feature,
+  type Registry,
+} from "./registry/feature.registry.js";
+
+export {
+  PluginLoader,
+  type PluginModule,
+  type PluginRegisterFunction,
+} from "./registry/plugin.loader.js";
+
+// Features
+export type { FeatureContext, FeatureResult } from "./features/context.js";
+
+// Intelligence
+export {
+  explainTransaction,
+  type ExplainResult,
+  type RiskAssessment as ExplainRiskAssessment,
+} from "./intelligence/explain.js";
+
+export {
+  assessRisk,
+  type RiskLevel,
+  type RiskAssessment,
+} from "./intelligence/risk.js";
+
 // Core facade (placeholder - will be implemented in later phases)
-export type ExplainResult = {
-  summary: string;
-};
+// Note: ExplainResult is now exported from intelligence/explain.ts
 
 export type SwapParams = {
   // placeholder for v1
@@ -60,16 +102,16 @@ export type SwapResult = {
   // placeholder for v1
 };
 
-export type WalletSummary = {
-  // placeholder for v1
-};
+// WalletSummary is now exported from wallet/wallet-summary.ts
 
 /**
  * Core facade. The CLI should depend on this class only.
  * Features, chains, and intelligence remain behind this interface.
  */
 export class CryptXCore {
-  async explainTx(_hash: string): Promise<ExplainResult> {
+  async explainTx(
+    _hash: string
+  ): Promise<import("./intelligence/explain.js").ExplainResult> {
     throw new Error("Not implemented");
   }
 
@@ -77,7 +119,9 @@ export class CryptXCore {
     throw new Error("Not implemented");
   }
 
-  async getWalletSummary(): Promise<WalletSummary> {
+  async getWalletSummary(): Promise<
+    import("./wallet/wallet-summary.js").WalletSummary
+  > {
     throw new Error("Not implemented");
   }
 }

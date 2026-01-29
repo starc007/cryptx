@@ -2,6 +2,11 @@
 
 import { Command } from "commander";
 import { CryptXCore } from "@cryptx/core";
+import { registerWalletCommands } from "./commands/wallet.js";
+import { registerTxCommands } from "./commands/tx.js";
+import { registerOnboardCommands } from "./commands/onboard.js";
+import { registerSwapCommands } from "./commands/swap.js";
+import { registerTransferCommands } from "./commands/transfer.js";
 
 const program = new Command();
 program
@@ -25,5 +30,20 @@ program
     void new CryptXCore();
     console.log("ok");
   });
+
+// Register wallet commands
+registerWalletCommands(program);
+
+// Register tx commands
+registerTxCommands(program);
+
+// Register onboard commands
+registerOnboardCommands(program);
+
+// Register swap commands
+registerSwapCommands(program);
+
+// Register transfer commands
+registerTransferCommands(program);
 
 program.parse();
