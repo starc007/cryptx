@@ -107,8 +107,18 @@ export function registerTransferCommands(program: Command) {
             process.exit(1);
           }
 
-          // Get wallet address for chain (placeholder - would need derivation)
-          const fromAddress = "0x0000000000000000000000000000000000000000"; // TODO: Derive from wallet
+          // Get password for signing (needed for address derivation)
+          const walletPassword = await passwordPrompt({
+            message: "Enter wallet password:",
+            mask: true,
+          });
+
+          // Get wallet address for chain
+          const fromAddress = await walletService.deriveAddress(
+            activeWalletId,
+            chainId,
+            walletPassword
+          );
 
           // Show preview
           console.log(chalk.cyan("\nTransfer Preview:"));
@@ -128,12 +138,6 @@ export function registerTransferCommands(program: Command) {
             console.log(chalk.yellow("Transfer cancelled"));
             return;
           }
-
-          // Get password for signing
-          const walletPassword = await passwordPrompt({
-            message: "Enter wallet password:",
-            mask: true,
-          });
 
           // TODO: Execute transfer (requires wallet derivation and signing)
           console.log(

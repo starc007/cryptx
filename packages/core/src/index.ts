@@ -47,7 +47,10 @@ export {
 
 export { encrypt, decrypt } from "./wallet/encryption.js";
 
-export { WalletService } from "./wallet/wallet.service.js";
+export {
+  WalletService,
+  type WalletService as WalletServiceType,
+} from "./wallet/wallet.service.js";
 
 export {
   getWalletSummary,

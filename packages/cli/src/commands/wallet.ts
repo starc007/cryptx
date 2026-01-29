@@ -217,7 +217,7 @@ export function registerWalletCommands(program: Command) {
       }
     });
 
-  // wallet address (placeholder - will need chain adapters to resolve addresses)
+  // wallet address
   walletCmd
     .command("address")
     .description("Get wallet address for a chain")
@@ -234,14 +234,47 @@ export function registerWalletCommands(program: Command) {
           process.exit(1);
         }
 
-        console.log(
-          chalk.yellow("Address derivation not yet fully implemented.")
-        );
-        console.log(
-          chalk.gray(
-            "This requires wallet key derivation which will be implemented with full wallet integration."
-          )
-        );
+        if (!chainId) {
+          // Show addresses for all chains
+          const { SUPPORTED_CHAINS } = await import("@cryptx/core");
+          const password = await passwordPrompt({
+            message: "Enter wallet password:",
+            mask: true,
+          });
+
+          console.log(chalk.cyan("\nWallet Addresses:\n"));
+          for (const chain of SUPPORTED_CHAINS) {
+            try {
+              const address = await walletService.deriveAddress(
+                activeWalletId,
+                chain,
+                password
+              );
+              console.log(chalk.white(`${chain.padEnd(20)} ${address}`));
+            } catch (error) {
+              console.log(
+                chalk.gray(
+                  `${chain.padEnd(20)} ${
+                    error instanceof Error ? error.message : "Error"
+                  }`
+                )
+              );
+            }
+          }
+        } else {
+          const password = await passwordPrompt({
+            message: "Enter wallet password:",
+            mask: true,
+          });
+
+          const address = await walletService.deriveAddress(
+            activeWalletId,
+            chainId,
+            password
+          );
+          console.log(chalk.cyan(`\n${chainId} address:`));
+          console.log(chalk.white(address));
+        }
       } catch (error) {
         console.error(
           chalk.red(
@@ -258,16 +291,94 @@ export function registerWalletCommands(program: Command) {
     .description("Show wallet balances across all chains")
     .action(async () => {
       try {
-        console.log(
-          chalk.yellow(
-            "Wallet balances feature requires full chain adapter integration."
-          )
-        );
-        console.log(
-          chalk.gray(
-            "This will show balances once wallet address derivation is implemented."
-          )
-        );
+        const activeWalletId = await walletService.getActiveWalletId();
+        if (!activeWalletId) {
+          console.error(
+            chalk.red(
+              "No active wallet. Set one with: cryptx wallet use <wallet-id>"
+            )
+          );
+          process.exit(1);
+        }
+
+        const password = await passwordPrompt({
+          message: "Enter wallet password:",
+          mask: true,
+        });
+
+        const {
+          ChainRegistry,
+          PluginLoader,
+          CombinedRegistry,
+          FeatureRegistry,
+          getChainRpc,
+          SUPPORTED_CHAINS,
+        } = await import("@cryptx/core");
+
+        // Initialize chain adapters
+        const chainRegistry = new ChainRegistry();
+        const featureRegistry = new FeatureRegistry();
+        const registry = new CombinedRegistry(chainRegistry, featureRegistry);
+        const pluginLoader = new PluginLoader();
+
+        const chainPluginPaths = [
+          "../../chains/ethereum/dist/index.js",
+          "../../chains/base/dist/index.js",
+          "../../chains/bsc/dist/index.js",
+          "../../chains/arbitrum/dist/index.js",
+          "../../chains/arbitrum-sepolia/dist/index.js",
+          "../../chains/solana/dist/index.js",
+        ];
+
+        for (const path of chainPluginPaths) {
+          try {
+            await pluginLoader.loadPlugin(path, registry);
+          } catch (error) {
+            // Skip if not built
+          }
+        }
+
+        for (const chainId of SUPPORTED_CHAINS) {
+          const rpcConfig = await getChainRpc(chainId);
+          if (rpcConfig) {
+            const adapter = chainRegistry.get(chainId);
+            if (adapter) {
+              adapter.initialize(rpcConfig);
+            }
+          }
+        }
+
+        console.log(chalk.cyan("\nWallet Balances:\n"));
+
+        for (const chainId of SUPPORTED_CHAINS) {
+          try {
+            const adapter = chainRegistry.get(chainId);
+            if (!adapter) {
+              continue;
+            }
+
+            const address = await walletService.deriveAddress(
+              activeWalletId,
+              chainId,
+              password
+            );
+
+            const wallet = await adapter.getWallet(address);
+            if (wallet) {
+              console.log(chalk.white(`${chainId}:`));
+              console.log(chalk.gray(`  Address: ${address}`));
+              // TODO: Show actual balance once getWallet returns balance info
+            }
+          } catch (error) {
+            console.log(
+              chalk.gray(
+                `${chainId}: ${
+                  error instanceof Error ? error.message : "Error"
+                }`
+              )
+            );
+          }
+        }
       } catch (error) {
         console.error(
           chalk.red(
