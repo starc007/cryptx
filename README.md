@@ -27,8 +27,3 @@ Main menu: Wallet, Onboard, Transaction, Swap, Transfer, Exit.
 
 - `~/.cryptx/config.json` — RPC endpoints, active wallet.
 - `~/.cryptx/wallets/` — wallet files (plaintext mnemonic for now).
-
-## Docs
-
-- [docs/context.md](docs/context.md) — implementation status.
-- [docs/architecture.md](docs/architecture.md) — design.
