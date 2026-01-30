@@ -1,10 +1,5 @@
 import { select } from "@inquirer/prompts";
 import chalk from "chalk";
-import { WalletService } from "@cryptx/core";
-import { createTable } from "../output/table.js";
-import ora from "ora";
-
-const walletService = new WalletService();
 
 export async function showWalletMenu(): Promise<void> {
   const choice = await select({
@@ -48,18 +43,15 @@ export async function showWalletMenu(): Promise<void> {
       },
       {
         name: `${chalk.gray("◀")} ${chalk.gray("Back")} ${chalk.gray(
-          "→ Return to command prompt"
+          "→ Return to main menu"
         )}`,
         value: "back",
       },
     ],
   });
 
-  if (choice === "back") {
-    return;
-  }
+  if (choice === "back") return;
 
-  // Import wallet command handlers
   const {
     handleCreateWallet,
     handleImportWallet,
@@ -68,10 +60,6 @@ export async function showWalletMenu(): Promise<void> {
     handleShowBalances,
     handleSetActiveWallet,
   } = await import("../commands/wallet.handlers.js");
-
-  if (choice === "back") {
-    return; // Exit menu, return to command prompt
-  }
 
   switch (choice) {
     case "create":

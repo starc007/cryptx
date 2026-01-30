@@ -17,27 +17,19 @@ export function showWelcome(): void {
   // Create gradient text
   const gradientLogo = gradient(["#00d4ff", "#5b9bd5", "#00d4ff"])(logo);
 
-  // Welcome message
   const welcomeMessage = boxen(
-    `${gradientLogo}\n\n${chalk.white.bold(
-      "Plugin-driven crypto CLI"
-    )}\n${chalk.gray("Version 0.1.0")}\n\n${chalk.cyan(
-      "Quick Start:"
-    )}\n  ${chalk.white("•")} ${chalk.yellow(
-      "/onboard"
-    )} - Configure RPC endpoints\n  ${chalk.white("•")} ${chalk.yellow(
-      "/wallet"
-    )} - Manage wallets\n  ${chalk.white("•")} ${chalk.yellow(
-      "/tx <hash>"
-    )} - Explain a transaction\n  ${chalk.white("•")} ${chalk.yellow(
-      "/help"
-    )} - Show all commands\n`,
+    `${gradientLogo}\n\n${chalk.white.bold("Crypto CLI")}\n${chalk.gray(
+      "Version 0.1.0"
+    )}\n\n${chalk.cyan(
+      "Use arrow keys to select, Enter to confirm."
+    )}\n${chalk.gray("Wallet · Onboard · Tx · Swap · Transfer · Exit")}\n`,
     {
       padding: 1,
       margin: 1,
+      backgroundColor: "#1a1a1a",
       borderStyle: "round",
       borderColor: "cyan",
-      backgroundColor: "#1a1a1a",
+      titleAlignment: "center",
     }
   );
 
