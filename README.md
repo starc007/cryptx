@@ -2,6 +2,8 @@
 
 Crypto CLI. Wallet management, RPC config, tx explain, swap, transfer.
 
+![CryptX CLI](image.png)
+
 ## Install
 
 ```bash
