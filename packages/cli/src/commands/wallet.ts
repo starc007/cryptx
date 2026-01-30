@@ -30,28 +30,8 @@ export function registerWalletCommands(program: Command) {
             validate: (value) => value.length > 0 || "Name cannot be empty",
           }));
 
-        const walletPassword = await passwordPrompt({
-          message: "Enter password to encrypt wallet:",
-          mask: true,
-          validate: (value) =>
-            value.length >= 8 || "Password must be at least 8 characters",
-        });
-
-        const confirmPassword = await passwordPrompt({
-          message: "Confirm password:",
-          mask: true,
-        });
-
-        if (walletPassword !== confirmPassword) {
-          console.error(chalk.red("Passwords do not match"));
-          process.exit(1);
-        }
-
         const spinner = ora("Creating wallet...").start();
-        const { walletId, mnemonic } = await walletService.createWallet(
-          name,
-          walletPassword
-        );
+        const { walletId, mnemonic } = await walletService.createWallet(name);
         spinner.succeed("Wallet created successfully!");
 
         console.log(chalk.green.bold("\n✓ Wallet created successfully!"));
@@ -132,8 +112,7 @@ export function registerWalletCommands(program: Command) {
           const spinner = ora("Importing wallet...").start();
           walletId = await walletService.importWalletFromMnemonic(
             name,
-            mnemonic.trim(),
-            walletPassword
+            mnemonic.trim()
           );
           spinner.succeed("Wallet imported");
         } else {
@@ -145,8 +124,7 @@ export function registerWalletCommands(program: Command) {
           const spinner = ora("Importing wallet...").start();
           walletId = await walletService.importWalletFromPrivateKey(
             name,
-            privateKey.trim(),
-            walletPassword
+            privateKey.trim()
           );
           spinner.succeed("Wallet imported");
         }
@@ -263,13 +241,8 @@ export function registerWalletCommands(program: Command) {
         }
 
         if (!chainId) {
-          // Show addresses for all chains
           const { SUPPORTED_CHAINS } = await import("@cryptx/core");
-          const password = await passwordPrompt({
-            message: "Enter wallet password:",
-            mask: true,
-          });
-
+          let password: string | undefined;
           console.log(chalk.cyan("\nWallet Addresses:\n"));
           for (const chain of SUPPORTED_CHAINS) {
             try {
@@ -278,30 +251,35 @@ export function registerWalletCommands(program: Command) {
                 chain,
                 password
               );
-              console.log(chalk.white(`${chain.padEnd(20)} ${address}`));
+              console.log(chalk.white(`${chain.padEnd(20)} ${address ?? "—"}`));
             } catch (error) {
-              console.log(
-                chalk.gray(
-                  `${chain.padEnd(20)} ${
-                    error instanceof Error ? error.message : "Error"
-                  }`
-                )
-              );
+              const msg = error instanceof Error ? error.message : "Error";
+              if (msg.includes("password") && !password) {
+                try {
+                  password = await passwordPrompt({ message: "Enter wallet password:", mask: true });
+                  const address = await walletService.deriveAddress(activeWalletId, chain, password);
+                  console.log(chalk.white(`${chain.padEnd(20)} ${address}`));
+                } catch {
+                  console.log(chalk.gray(`${chain.padEnd(20)} ${msg}`));
+                }
+              } else {
+                console.log(chalk.gray(`${chain.padEnd(20)} ${msg}`));
+              }
             }
           }
         } else {
-          const password = await passwordPrompt({
-            message: "Enter wallet password:",
-            mask: true,
-          });
-
-          const address = await walletService.deriveAddress(
-            activeWalletId,
-            chainId,
-            password
-          );
+          let address: string | undefined;
+          try {
+            address = await walletService.deriveAddress(activeWalletId, chainId);
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : "";
+            if (msg.includes("password")) {
+              const password = await passwordPrompt({ message: "Enter wallet password:", mask: true });
+              address = await walletService.deriveAddress(activeWalletId, chainId, password);
+            } else throw error;
+          }
           console.log(chalk.cyan(`\n${chainId} address:`));
-          console.log(chalk.white(address));
+          console.log(chalk.white(address ?? "—"));
         }
       } catch (error) {
         console.error(
@@ -329,11 +307,7 @@ export function registerWalletCommands(program: Command) {
           process.exit(1);
         }
 
-        const password = await passwordPrompt({
-          message: "Enter wallet password:",
-          mask: true,
-        });
-
+        let password: string | undefined;
         const {
           ChainRegistry,
           PluginLoader,
@@ -385,11 +359,20 @@ export function registerWalletCommands(program: Command) {
               continue;
             }
 
-            const address = await walletService.deriveAddress(
-              activeWalletId,
-              chainId,
-              password
-            );
+            let address: string;
+            try {
+              address = await walletService.deriveAddress(
+                activeWalletId,
+                chainId,
+                password
+              );
+            } catch (error) {
+              const msg = error instanceof Error ? error.message : "";
+              if (msg.includes("password") && !password) {
+                password = await passwordPrompt({ message: "Enter wallet password:", mask: true });
+                address = await walletService.deriveAddress(activeWalletId, chainId, password);
+              } else throw error;
+            }
 
             const wallet = await adapter.getWallet(address);
             if (wallet) {

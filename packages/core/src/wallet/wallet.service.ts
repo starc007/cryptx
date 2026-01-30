@@ -4,12 +4,16 @@ import { HDKey } from "@scure/bip32";
 import { getPublicKey } from "@noble/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex } from "@noble/hashes/utils";
+import { derivePath } from "ed25519-hd-key";
+import nacl from "tweetnacl";
+import bs58 from "bs58";
 import {
   saveWallet,
   loadWallet,
   listWalletIds,
   decryptMnemonic,
-  encryptMnemonic,
+  deleteWallet as deleteWalletFile,
+  updateWalletAddresses,
   type EncryptedWallet,
 } from "./keystore.js";
 import { setActiveWallet, getActiveWalletId } from "../config/config.js";
@@ -34,89 +38,67 @@ const DERIVATION_PATHS: Record<string, string> = {
 export class WalletService {
   /**
    * Creates a new wallet with a generated mnemonic.
+   * No password for now; encryption can be added later.
    */
-  async createWallet(
-    name: string,
-    password: string
-  ): Promise<{ walletId: string; mnemonic: string }> {
-    // Generate mnemonic
+  async createWallet(name: string): Promise<{
+    walletId: string;
+    mnemonic: string;
+  }> {
     const mnemonic = generateMnemonic();
-
-    // Create wallet ID
     const walletId = randomBytes(16).toString("hex");
 
-    // Encrypt mnemonic
-    const encryptedMnemonic = await encryptMnemonic(mnemonic, password);
-
-    // Create accounts metadata with default derivation paths
     const accounts: Record<string, { path: string }> = {};
     for (const [chainId, path] of Object.entries(DERIVATION_PATHS)) {
       accounts[chainId] = { path };
     }
 
-    // Save wallet
-    const encryptedWallet: EncryptedWallet = {
+    const wallet: EncryptedWallet = {
       id: walletId,
       name,
-      encryptedMnemonic,
+      mnemonic,
       accounts,
       createdAt: Date.now(),
     };
 
-    await saveWallet(encryptedWallet, password);
-
+    await saveWallet(wallet);
     return { walletId, mnemonic };
   }
 
   /**
    * Imports a wallet from a mnemonic.
+   * No password for now; encryption can be added later.
    */
-  async importWalletFromMnemonic(
-    name: string,
-    mnemonic: string,
-    password: string
-  ): Promise<string> {
-    // Validate mnemonic
+  async importWalletFromMnemonic(name: string, mnemonic: string): Promise<string> {
     if (!validateMnemonic(mnemonic)) {
       throw new Error("Invalid mnemonic phrase");
     }
 
-    // Create wallet ID
     const walletId = randomBytes(16).toString("hex");
-
-    // Encrypt mnemonic
-    const encryptedMnemonic = await encryptMnemonic(mnemonic, password);
-
-    // Create accounts metadata with default derivation paths
     const accounts: Record<string, { path: string }> = {};
     for (const [chainId, path] of Object.entries(DERIVATION_PATHS)) {
       accounts[chainId] = { path };
     }
 
-    // Save wallet
-    const encryptedWallet: EncryptedWallet = {
+    const wallet: EncryptedWallet = {
       id: walletId,
       name,
-      encryptedMnemonic,
+      mnemonic: mnemonic.trim(),
       accounts,
       createdAt: Date.now(),
     };
 
-    await saveWallet(encryptedWallet, password);
-
+    await saveWallet(wallet);
     return walletId;
   }
 
   /**
    * Imports a wallet from a private key (EVM chains only).
-   * Creates a single-account wallet for EVM chains.
+   * No password for now; encryption can be added later.
    */
   async importWalletFromPrivateKey(
     name: string,
-    privateKey: string,
-    password: string
+    privateKey: string
   ): Promise<string> {
-    // Validate private key format (should be hex, 64 chars without 0x)
     const cleanKey = privateKey.startsWith("0x")
       ? privateKey.slice(2)
       : privateKey;
@@ -124,13 +106,7 @@ export class WalletService {
       throw new Error("Invalid private key format");
     }
 
-    // For private key import, we can't derive a mnemonic
-    // Instead, we'll store the encrypted private key directly
-    // This is a simplified approach - in production, you might want a different structure
     const walletId = randomBytes(16).toString("hex");
-    const encryptedPrivateKey = await encryptMnemonic(privateKey, password);
-
-    // Create accounts for EVM chains only
     const accounts: Record<string, { path: string }> = {};
     for (const chainId of [
       "ethereum",
@@ -139,19 +115,18 @@ export class WalletService {
       "arbitrum",
       "arbitrum-sepolia",
     ]) {
-      accounts[chainId] = { path: "direct" }; // Special marker for direct private key
+      accounts[chainId] = { path: "direct" };
     }
 
-    const encryptedWallet: EncryptedWallet = {
+    const wallet: EncryptedWallet = {
       id: walletId,
       name,
-      encryptedMnemonic: encryptedPrivateKey, // Reusing field for private key
+      privateKey: cleanKey,
       accounts,
       createdAt: Date.now(),
     };
 
-    await saveWallet(encryptedWallet, password);
-
+    await saveWallet(wallet);
     return walletId;
   }
 
@@ -200,11 +175,11 @@ export class WalletService {
   }
 
   /**
-   * Gets the active wallet (decrypted mnemonic).
-   * This is used by chain adapters to derive keys.
-   * WARNING: Never log or persist the returned mnemonic.
+   * Gets the active wallet mnemonic or private key (for signing).
+   * Password optional when wallet has plaintext mnemonic/privateKey.
+   * WARNING: Never log or persist the returned value.
    */
-  async getActiveWalletMnemonic(password: string): Promise<string> {
+  async getActiveWalletMnemonic(password?: string): Promise<string> {
     const walletId = await this.getActiveWalletId();
     if (!walletId) {
       throw new Error("No active wallet");
@@ -264,11 +239,12 @@ export class WalletService {
   /**
    * Derives an Ethereum address from mnemonic for a given chain.
    * Works for all EVM-compatible chains (Ethereum, Base, BSC, Arbitrum, etc.)
+   * Password optional when wallet has plaintext mnemonic/privateKey.
    */
   async deriveEVMAddress(
     walletId: string,
     chainId: string,
-    password: string
+    password?: string
   ): Promise<string> {
     const wallet = await loadWallet(walletId);
     const path = wallet.accounts[chainId]?.path;
@@ -305,13 +281,13 @@ export class WalletService {
   }
 
   /**
-   * Derives a Solana address from mnemonic.
-   * Note: Solana uses ed25519 and base58 encoding.
-   * Returns the public key bytes - caller should encode to base58 using @solana/web3.js
+   * Derives a Solana address from mnemonic using ed25519 (SLIP-0010 / BIP44 501').
+   * Returns base58-encoded public key (Solana standard).
+   * Password optional when wallet has plaintext mnemonic.
    */
   async deriveSolanaAddress(
     walletId: string,
-    password: string
+    password?: string
   ): Promise<string> {
     const wallet = await loadWallet(walletId);
     const path = wallet.accounts.solana?.path;
@@ -320,59 +296,96 @@ export class WalletService {
       throw new Error("No derivation path configured for Solana");
     }
 
+    // Private-key-only wallets (EVM import) have no mnemonic; Solana not supported
+    if (wallet.privateKey) {
+      throw new Error("Solana derivation requires a mnemonic; this wallet was imported from a private key");
+    }
+
     const mnemonic = await decryptMnemonic(wallet, password);
     const seed = this.getSeedFromMnemonic(mnemonic);
+    // ed25519-hd-key expects seed as hex string (full 64-byte BIP39 seed)
+    const seedHex = bytesToHex(seed);
 
-    // Solana uses ed25519 derivation
-    // @scure/bip32 supports ed25519 when using the right derivation
-    const root = HDKey.fromMasterSeed(seed);
-    const derived = root.derive(path);
-
-    const publicKey = derived.publicKey;
-    if (!publicKey) {
-      throw new Error("Failed to derive Solana public key");
-    }
-
-    // For Solana, we need to use ed25519 specifically
-    // The HDKey from @scure/bip32 should handle this, but we need to ensure
-    // the public key is in the right format for Solana (32 bytes)
-    // Return as hex for now - will be converted to base58 by chain adapter
-    if (publicKey.length !== 32 && publicKey.length !== 33) {
-      throw new Error(`Invalid Solana public key length: ${publicKey.length}`);
-    }
-
-    // Take the last 32 bytes (ed25519 public keys are 32 bytes)
-    const solanaPubKey = publicKey.slice(-32);
-    return bytesToHex(solanaPubKey);
+    const { key: derivedSeed } = derivePath(path, seedHex);
+    // derivedSeed is 32-byte Uint8Array for ed25519
+    const keypair = nacl.sign.keyPair.fromSeed(derivedSeed);
+    return bs58.encode(keypair.publicKey);
   }
 
   /**
    * Derives an address for any supported chain.
+   * Password optional when wallet has plaintext mnemonic/privateKey.
    */
   async deriveAddress(
     walletId: string,
     chainId: string,
-    password: string
+    password?: string
   ): Promise<string> {
     if (chainId === "solana") {
       return this.deriveSolanaAddress(walletId, password);
     } else {
-      // All other chains are EVM-compatible
       return this.deriveEVMAddress(walletId, chainId, password);
     }
   }
 
   /**
    * Gets the address for the active wallet on a specific chain.
+   * Password optional when wallet has plaintext mnemonic/privateKey.
    */
   async getActiveWalletAddress(
     chainId: string,
-    password: string
+    password?: string
   ): Promise<string> {
     const walletId = await this.getActiveWalletId();
     if (!walletId) {
       throw new Error("No active wallet");
     }
     return this.deriveAddress(walletId, chainId, password);
+  }
+
+  /**
+   * Permanently deletes a wallet from disk.
+   * If the deleted wallet was active, clears active wallet in config.
+   */
+  async deleteWallet(walletId: string): Promise<void> {
+    const activeWalletId = await getActiveWalletId();
+    await loadWallet(walletId); // verify exists
+    await deleteWalletFile(walletId);
+    if (activeWalletId === walletId) {
+      await setActiveWallet(undefined);
+    }
+  }
+
+  /**
+   * Returns cached addresses for display (no password).
+   * If wallet has addresses for all supported chains, returns them; otherwise null.
+   */
+  async getAddressesForDisplay(
+    walletId: string
+  ): Promise<Record<string, string> | null> {
+    const wallet = await loadWallet(walletId);
+    const cached = wallet.addresses;
+    if (!cached) return null;
+    for (const chain of Object.keys(DERIVATION_PATHS)) {
+      if (!cached[chain]) return null;
+    }
+    return cached;
+  }
+
+  /**
+   * Derives addresses for all chains, caches them in the wallet file, and returns them.
+   * Password optional when wallet has plaintext mnemonic/privateKey.
+   */
+  async deriveAndCacheAddresses(
+    walletId: string,
+    password?: string
+  ): Promise<Record<string, string>> {
+    const result: Record<string, string> = {};
+    for (const chain of Object.keys(DERIVATION_PATHS)) {
+      const address = await this.deriveAddress(walletId, chain, password);
+      result[chain] = address;
+    }
+    await updateWalletAddresses(walletId, result);
+    return result;
   }
 }

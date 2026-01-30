@@ -19,28 +19,8 @@ export async function handleCreateWallet(): Promise<void> {
       validate: (value) => value.length > 0 || "Name cannot be empty",
     });
 
-    const walletPassword = await passwordPrompt({
-      message: "Enter password to encrypt wallet:",
-      mask: true,
-      validate: (value) =>
-        value.length >= 8 || "Password must be at least 8 characters",
-    });
-
-    const confirmPassword = await passwordPrompt({
-      message: "Confirm password:",
-      mask: true,
-    });
-
-    if (walletPassword !== confirmPassword) {
-      console.error(chalk.red("Passwords do not match"));
-      return;
-    }
-
     const spinner = ora("Creating wallet...").start();
-    const { walletId, mnemonic } = await walletService.createWallet(
-      name,
-      walletPassword
-    );
+    const { walletId, mnemonic } = await walletService.createWallet(name);
     spinner.succeed("Wallet created successfully!");
 
     console.log(chalk.green.bold("\n✓ Wallet created successfully!"));
@@ -97,18 +77,10 @@ export async function handleImportWallet(): Promise<void> {
         },
       });
 
-      const walletPassword = await passwordPrompt({
-        message: "Enter password to encrypt wallet:",
-        mask: true,
-        validate: (value) =>
-          value.length >= 8 || "Password must be at least 8 characters",
-      });
-
       const spinner = ora("Importing wallet...").start();
       walletId = await walletService.importWalletFromMnemonic(
         name,
-        mnemonic.trim(),
-        walletPassword
+        mnemonic.trim()
       );
       spinner.succeed("Wallet imported");
     } else {
@@ -123,18 +95,10 @@ export async function handleImportWallet(): Promise<void> {
         },
       });
 
-      const walletPassword = await passwordPrompt({
-        message: "Enter password to encrypt wallet:",
-        mask: true,
-        validate: (value) =>
-          value.length >= 8 || "Password must be at least 8 characters",
-      });
-
       const spinner = ora("Importing wallet...").start();
       walletId = await walletService.importWalletFromPrivateKey(
         name,
-        privateKey.trim(),
-        walletPassword
+        privateKey.trim()
       );
       spinner.succeed("Wallet imported");
     }
@@ -249,31 +213,42 @@ export async function handleShowAddresses(): Promise<void> {
       return;
     }
 
-    const password = await passwordPrompt({
-      message: "Enter wallet password:",
-      mask: true,
-    });
-
+    let password: string | undefined;
     const spinner = ora("Deriving addresses...").start();
     const table = createTable(["Chain", "Address"]);
     let addressCount = 0;
 
     for (const chain of SUPPORTED_CHAINS) {
+      const chainName = CHAIN_DISPLAY_NAMES[chain] || chain;
       try {
         const address = await walletService.deriveAddress(
           activeWalletId,
           chain,
           password
         );
-
-        // Convert to plain strings for table compatibility
-        const chainName = CHAIN_DISPLAY_NAMES[chain] || chain;
         table.push([String(chainName), String(address || "N/A")]);
-        addressCount++;
+        if (address) addressCount++;
       } catch (error) {
-        const chainName = CHAIN_DISPLAY_NAMES[chain] || chain;
         const errorMsg = error instanceof Error ? error.message : "Error";
-        table.push([String(chainName), String(errorMsg)]);
+        if (errorMsg.includes("password") && password === undefined) {
+          try {
+            password = await passwordPrompt({
+              message: "Enter wallet password:",
+              mask: true,
+            });
+            const address = await walletService.deriveAddress(
+              activeWalletId,
+              chain,
+              password
+            );
+            table.push([String(chainName), String(address || "N/A")]);
+            if (address) addressCount++;
+          } catch {
+            table.push([String(chainName), String(errorMsg)]);
+          }
+        } else {
+          table.push([String(chainName), String(errorMsg)]);
+        }
       }
     }
 
@@ -300,7 +275,7 @@ export async function handleShowAddresses(): Promise<void> {
             const address = await walletService.deriveAddress(
               activeWalletId,
               chain,
-              password
+              password as string | undefined
             );
             console.log(
               `${chalk.cyan(
